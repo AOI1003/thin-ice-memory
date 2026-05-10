@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>薄氷の記憶</title>
+  <style>
+    :root {
+      --bg0: #05080b;
+      --bg1: #0a1116;
+      --bg2: #111b22;
+      --text: rgba(235, 245, 250, 0.74);
+      --text-soft: rgba(235, 245, 250, 0.34);
+      --line: rgba(200, 225, 240, 0.16);
+      --button-bg: rgba(255, 255, 255, 0.04);
+      --button-hover: rgba(180, 220, 245, 0.10);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 30% 20%, rgba(120, 190, 220, 0.08), rgba(0, 0, 0, 0) 34%),
+        radial-gradient(circle at 72% 68%, rgba(80, 140, 170, 0.06), rgba(0, 0, 0, 0) 42%),
+        linear-gradient(160deg, var(--bg0), var(--bg1) 42%, var(--bg2));
+      font-family:
+        "Hiragino Mincho ProN",
+        "Yu Mincho",
+        "Noto Serif JP",
+        Georgia,
+        serif;
+      color: var(--text);
+    }
+
+    body {
+      position: relative;
+      cursor: default;
+    }
+
+    canvas#bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 46%, rgba(150, 200, 230, 0.04), rgba(0,0,0,0) 26%),
+        radial-gradient(circle at 50% 50%, rgba(255,255,255,0.03), rgba(0,0,0,0) 42%);
+    }
+
+    .frost {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.28;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.015), rgba(255,255,255,0.015)),
+        radial-gradient(circle at 20% 30%, rgba(255,255,255,0.06) 0 1px, transparent 1.5px),
+        radial-gradient(circle at 80% 55%, rgba(255,255,255,0.04) 0 1px, transparent 1.5px),
+        radial-gradient(circle at 60% 80%, rgba(255,255,255,0.05) 0 1px, transparent 1.5px);
+      background-size: auto, 120px 120px, 180px 180px, 160px 160px;
+      mix-blend-mode: screen;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at center, rgba(0,0,0,0) 42%, rgba(0,0,0,0.48) 100%);
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .panel {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      animation: fadeIn 2.4s ease forwards;
+      opacity: 0;
+      transform: translateY(10px);
+    }
+
+    .title {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 54px);
+      font-weight: 400;
+      letter-spacing: 0.18em;
+      color: rgba(235, 245, 250, 0.80);
+      text-shadow:
+        0 0 14px rgba(220, 240, 255, 0.10),
+        0 0 34px rgba(170, 220, 255, 0.08);
+      white-space: nowrap;
+    }
+
+    .sub {
+      margin-top: -6px;
+      font-size: 11px;
+      letter-spacing: 0.28em;
+      color: var(--text-soft);
+      text-transform: lowercase;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--button-bg);
+      color: rgba(235, 245, 250, 0.78);
+      font: inherit;
+      letter-spacing: 0.22em;
+      font-size: 12px;
+      padding: 14px 34px;
+      min-width: 180px;
+      cursor: pointer;
+      transition:
+        background 0.35s ease,
+        border-color 0.35s ease,
+        transform 0.35s ease,
+        box-shadow 0.35s ease,
+        opacity 0.35s ease;
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+    }
+
+    .btn:hover,
+    .btn:focus-visible {
+      background: var(--button-hover);
+      border-color: rgba(210, 235, 250, 0.28);
+      transform: translateY(-1px);
+      box-shadow:
+        0 0 20px rgba(170, 220, 255, 0.08),
+        inset 0 0 20px rgba(170, 220, 255, 0.03);
+      outline: none;
+    }
+
+    .hint {
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      color: rgba(235, 245, 250, 0.24);
+      user-select: none;
+      margin-top: -2px;
+    }
+
+    .sound-mark {
+      position: fixed;
+      right: 20px;
+      bottom: 18px;
+      z-index: 3;
+      appearance: none;
+      border: 1px solid rgba(200, 225, 240, 0.14);
+      background: rgba(255,255,255,0.03);
+      color: rgba(235, 245, 250, 0.62);
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 16px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition:
+        background 0.35s ease,
+        border-color 0.35s ease,
+        color 0.35s ease,
+        transform 0.35s ease,
+        box-shadow 0.35s ease,
+        opacity 0.35s ease;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      box-shadow: 0 0 18px rgba(120, 180, 220, 0.04);
+    }
+
+    .sound-mark:hover,
+    .sound-mark:focus-visible {
+      outline: none;
+      transform: translateY(-1px);
+      background: rgba(180, 220, 245, 0.08);
+      border-color: rgba(210, 235, 250, 0.24);
+      color: rgba(235, 245, 250, 0.82);
+      box-shadow:
+        0 0 20px rgba(170, 220, 255, 0.08),
+        inset 0 0 18px rgba(170, 220, 255, 0.03);
+    }
+
+    .sound-mark.is-on {
+      color: rgba(235, 245, 250, 0.82);
+      border-color: rgba(210, 235, 250, 0.24);
+      box-shadow:
+        0 0 20px rgba(170, 220, 255, 0.08),
+        inset 0 0 18px rgba(170, 220, 255, 0.03);
+    }
+
+    @keyframes fadeIn {
+      0% {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 480px) {
+      .title {
+        letter-spacing: 0.12em;
+      }
+
+      .btn {
+        min-width: 164px;
+        padding: 13px 28px;
+      }
+
+      .sound-mark {
+        right: 16px;
+        bottom: 16px;
+        width: 40px;
+        height: 40px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div class="overlay"></div>
+  <div class="frost"></div>
+  <div class="vignette"></div>
+
+  <div class="wrap">
+    <div class="panel">
+      <h1 class="title">薄氷の記憶</h1>
+      <div class="sub">a memory beneath thin ice</div>
+      <button class="btn" id="startBtn">START</button>
+      <div class="hint">touch the surface</div>
+    </div>
+  </div>
+
+  <button
+    class="sound-mark"
+    id="soundBtn"
+    aria-label="sound off"
+    title="sound off"
+    type="button"
+  >◌</button>
+
+    <audio
+    id="bgm"
+    src="./audio/taitoru.mp3"
+    loop
+    preload="auto"
+    muted
+    playsinline
+  ></audio>
+
+  <audio
+    id="startSe"
+    src="./audio/start.mp3"
+    preload="auto"
+    playsinline
+  ></audio>
+
+
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.getElementById("bg");
+      const ctx = canvas.getContext("2d");
+
+      const bgm = document.getElementById("bgm");
+      const startSe = document.getElementById("startSe");
+      const startBtn = document.getElementById("startBtn");
+      const soundBtn = document.getElementById("soundBtn");
+
+      let width = innerWidth;
+      let height = innerHeight;
+      let dpr = Math.min(devicePixelRatio || 1, 1.5);
+      const TAU = Math.PI * 2;
+
+      const particles = [];
+      const glows = [];
+      const sigils = [];
+      const fissures = [];
+      const ripples = [];
+
+      function rand(min, max) {
+        return min + Math.random() * (max - min);
+      }
+
+      function randInt(min, max) {
+        return Math.floor(rand(min, max + 1));
+      }
+
+      function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+      }
+
+      function easeOutCubic(t) {
+        return 1 - Math.pow(1 - t, 3);
+      }
+
+      function easeInOutSine(t) {
+        return -(Math.cos(Math.PI * t) - 1) / 2;
+      }
+
+      function resize() {
+        width = innerWidth;
+        height = innerHeight;
+        dpr = Math.min(devicePixelRatio || 1, 1.5);
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function initScene() {
+        particles.length = 0;
+        glows.length = 0;
+        sigils.length = 0;
+        fissures.length = 0;
+        ripples.length = 0;
+
+        for (let i = 0; i < 70; i++) {
+          particles.push({
+            x: rand(0, width),
+            y: rand(0, height),
+            r: rand(0.6, 2.2),
+            a: rand(0.04, 0.16),
+            driftX: rand(-0.08, 0.08),
+            driftY: rand(-0.18, -0.04),
+            phase: rand(0, TAU),
+            speed: rand(0.4, 1.4),
+          });
+        }
+
+        for (let i = 0; i < 6; i++) {
+          glows.push({
+            x: rand(width * 0.15, width * 0.85),
+            y: rand(height * 0.15, height * 0.85),
+            r: rand(120, 280),
+            phase: rand(0, TAU),
+            speed: rand(0.12, 0.32),
+          });
+        }
+
+        for (let i = 0; i < 10; i++) {
+          sigils.push({
+            x: rand(width * 0.08, width * 0.92),
+            y: rand(height * 0.08, height * 0.92),
+            r: rand(18, 54),
+            phase: rand(0, TAU),
+            speed: rand(0.15, 0.5),
+            alpha: rand(0.03, 0.08),
+            type: randInt(0, 2),
+          });
+        }
+
+        for (let i = 0; i < 12; i++) {
+          const startX = rand(0, width);
+          const startY = rand(0, height);
+          const points = [];
+          let px = startX;
+          let py = startY;
+          let angle = rand(0, TAU);
+          const segs = randInt(4, 8);
+          const step = rand(24, 58);
+
+          points.push({ x: px, y: py });
+
+          for (let s = 0; s < segs; s++) {
+            angle += rand(-0.45, 0.45);
+            px += Math.cos(angle) * step;
+            py += Math.sin(angle) * step;
+            points.push({ x: px, y: py });
+
+            if (Math.random() < 0.26) {
+              const ba = angle + rand(-1.1, 1.1);
+              const bl = step * rand(0.45, 0.85);
+              points.push({
+                x: px + Math.cos(ba) * bl,
+                y: py + Math.sin(ba) * bl,
+                branch: true,
+              });
+            }
+          }
+
+          fissures.push({
+            points,
+            alpha: rand(0.025, 0.075),
+            phase: rand(0, TAU),
+            speed: rand(0.3, 0.8),
+          });
+        }
+      }
+
+      function updateSoundButton() {
+        const on = !bgm.muted;
+        soundBtn.textContent = on ? "◉" : "◌";
+        soundBtn.setAttribute("aria-label", on ? "sound on" : "sound off");
+        soundBtn.setAttribute("title", on ? "sound on" : "sound off");
+        soundBtn.classList.toggle("is-on", on);
+      }
+
+      async function tryAutoplayMuted() {
+        try {
+          bgm.volume = 0.55;
+          bgm.muted = true;
+          await bgm.play();
+        } catch (_) {}
+        updateSoundButton();
+      }
+
+      async function toggleSound() {
+        try {
+          if (bgm.paused) {
+            await bgm.play();
+          }
+          bgm.volume = 0.55;
+          bgm.muted = !bgm.muted;
+        } catch (err) {
+          console.log("Sound toggle failed:", err);
+        }
+        updateSoundButton();
+      }
+
+            async function startExperience() {
+        startBtn.disabled = true;
+        startBtn.style.opacity = "0.6";
+        startBtn.textContent = "ENTERING...";
+
+        try {
+          startSe.currentTime = 0;
+          startSe.volume = 0.9;
+          await startSe.play();
+        } catch (err) {
+          console.log("Start SE failed:", err);
+        }
+
+        setTimeout(() => {
+          window.location.href = "./main.html";
+        }, 900);
+      }
+
+
+      function drawHex(c, x, y, r, rot) {
+        c.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = rot + (TAU / 6) * i;
+          const px = x + Math.cos(a) * r;
+          const py = y + Math.sin(a) * r;
+          if (i === 0) c.moveTo(px, py);
+          else c.lineTo(px, py);
+        }
+        c.closePath();
+      }
+
+      function drawTriangle(c, x, y, r, rot) {
+        c.beginPath();
+        for (let i = 0; i < 3; i++) {
+          const a = rot + (TAU / 3) * i;
+          const px = x + Math.cos(a) * r;
+          const py = y + Math.sin(a) * r;
+          if (i === 0) c.moveTo(px, py);
+          else c.lineTo(px, py);
+        }
+        c.closePath();
+      }
+
+      function spawnRipple(now) {
+        if (ripples.length > 14) return;
+
+        ripples.push({
+          x: rand(width * 0.04, width * 0.96),
+          y: rand(height * 0.04, height * 0.96),
+          born: now,
+          life: rand(1800, 3000),
+          maxR: rand(24, 90),
+          rings: randInt(2, 4),
+          rotation: rand(0, TAU),
+          rotationSpeed: rand(-0.18, 0.18),
+          driftX: rand(-3, 3),
+          driftY: rand(-2, 2),
+          alpha: rand(0.05, 0.12),
+          splash: Math.random() < 0.55,
+        });
+      }
+
+      function drawSigils(now) {
+        const t = now * 0.001;
+
+        for (const s of sigils) {
+          const pulse = 0.65 + Math.sin(t * s.speed + s.phase) * 0.35;
+          const alpha = s.alpha * pulse;
+          const rot = t * 0.08 + s.phase * 0.35;
+
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.rotate(rot);
+          ctx.strokeStyle = `rgba(205,230,255,${alpha})`;
+          ctx.lineWidth = 1;
+
+          if (s.type === 0) {
+            drawHex(ctx, 0, 0, s.r, 0);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(0, 0, s.r * 0.62, 0, TAU);
+            ctx.stroke();
+
+            for (let i = 0; i < 6; i++) {
+              const a = (TAU / 6) * i;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(a) * s.r * 0.62, Math.sin(a) * s.r * 0.62);
+              ctx.lineTo(Math.cos(a) * s.r, Math.sin(a) * s.r);
+              ctx.stroke();
+            }
+          } else if (s.type === 1) {
+            ctx.beginPath();
+            ctx.arc(0, 0, s.r, 0, TAU);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(0, 0, s.r * 0.5, 0, TAU);
+            ctx.stroke();
+
+            for (let i = 0; i < 4; i++) {
+              const a = (TAU / 4) * i;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(a) * s.r * 0.5, Math.sin(a) * s.r * 0.5);
+              ctx.lineTo(Math.cos(a) * s.r, Math.sin(a) * s.r);
+              ctx.stroke();
+            }
+          } else {
+            drawTriangle(ctx, 0, 0, s.r, -Math.PI / 2);
+            ctx.stroke();
+
+            drawTriangle(ctx, 0, 0, s.r * 0.56, Math.PI / 2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(0, 0, s.r * 0.18, 0, TAU);
+            ctx.stroke();
+          }
+
+          ctx.restore();
+        }
+      }
+
+      function drawFissures(now) {
+        const t = now * 0.001;
+
+        for (const f of fissures) {
+          const pulse = 0.7 + Math.sin(t * f.speed + f.phase) * 0.3;
+          const alpha = f.alpha * pulse;
+
+          ctx.save();
+          ctx.shadowBlur = 10;
+          ctx.shadowColor = `rgba(170,220,255,${alpha * 0.55})`;
+
+          ctx.strokeStyle = `rgba(220,240,255,${alpha})`;
+          ctx.lineWidth = 1;
+
+          ctx.beginPath();
+          let started = false;
+
+          for (const p of f.points) {
+            if (!started) {
+              ctx.moveTo(p.x, p.y);
+              started = true;
+            } else {
+              ctx.lineTo(p.x, p.y);
+            }
+          }
+          ctx.stroke();
+
+          ctx.strokeStyle = `rgba(150,205,240,${alpha * 0.55})`;
+          ctx.lineWidth = 0.6;
+          ctx.beginPath();
+          started = false;
+
+          for (const p of f.points) {
+            if (!started) {
+              ctx.moveTo(p.x, p.y);
+              started = true;
+            } else {
+              ctx.lineTo(p.x, p.y);
+            }
+          }
+          ctx.stroke();
+
+          ctx.restore();
+        }
+      }
+
+            function drawRipples(now) {
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          const age = now - rp.born;
+
+          if (age >= rp.life) {
+            ripples.splice(i, 1);
+            continue;
+          }
+
+          const t = clamp(age / rp.life, 0, 1);
+          const spread = easeOutCubic(t);
+          const fade = 1 - easeInOutSine(t);
+
+          const x = rp.x + rp.driftX * t;
+          const y = rp.y + rp.driftY * t;
+          const rot = rp.rotation + rp.rotationSpeed * age * 0.001;
+
+          ctx.save();
+          ctx.globalCompositeOperation = "screen";
+          ctx.translate(x, y);
+          ctx.rotate(rot);
+
+          const glowR = rp.maxR * spread * 1.2 + 10;
+          const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, glowR);
+          glow.addColorStop(0, `rgba(210,235,255,${0.02 * fade})`);
+          glow.addColorStop(0.55, `rgba(120,190,235,${0.025 * fade})`);
+          glow.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = glow;
+          ctx.fillRect(-glowR, -glowR, glowR * 2, glowR * 2);
+
+          for (let r = 0; r < rp.rings; r++) {
+            const ringOffset = r / Math.max(1, rp.rings - 1);
+            const localT = clamp((t - ringOffset * 0.08) / (1 - ringOffset * 0.08), 0, 1);
+            if (localT <= 0) continue;
+
+            const rr = rp.maxR * localT;
+            const alpha = rp.alpha * fade * (1 - ringOffset * 0.22);
+
+            ctx.strokeStyle = `rgba(220,240,255,${alpha})`;
+            ctx.lineWidth = 1.1 - ringOffset * 0.12;
+            ctx.beginPath();
+            ctx.arc(0, 0, rr, 0, TAU);
+            ctx.stroke();
+
+            ctx.strokeStyle = `rgba(130,200,240,${alpha * 0.45})`;
+            ctx.lineWidth = 0.7;
+            ctx.beginPath();
+            ctx.arc(0, 0, rr * 1.04, 0.25, 2.7);
+            ctx.stroke();
+          }
+
+          if (rp.splash && t < 0.14) {
+            const s = t / 0.14;
+            const splashAlpha = (1 - s) * 0.12;
+
+            ctx.fillStyle = `rgba(235,245,255,${splashAlpha})`;
+            ctx.beginPath();
+            ctx.arc(0, 0, 1.6 + s * 1.4, 0, TAU);
+            ctx.fill();
+
+            ctx.strokeStyle = `rgba(220,240,255,${splashAlpha * 0.7})`;
+            ctx.lineWidth = 0.8;
+            for (let k = 0; k < 4; k++) {
+              const a = (TAU / 4) * k + rp.rotation;
+              const len = 4 + s * 6;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(a) * 2, Math.sin(a) * 2);
+              ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+              ctx.stroke();
+            }
+          }
+
+          ctx.restore();
+        }
+      }
+
+
+      function draw(now) {
+        const t = now * 0.001;
+
+        ctx.clearRect(0, 0, width, height);
+
+        // 小雨くらいの頻度
+        if (Math.random() < 0.006) {
+          spawnRipple(now);
+        }
+
+        for (const glow of glows) {
+          const gx = glow.x + Math.cos(t * glow.speed + glow.phase) * 16;
+          const gy = glow.y + Math.sin(t * glow.speed + glow.phase) * 16;
+
+          const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, glow.r);
+          g.addColorStop(0, "rgba(140,210,255,0.08)");
+          g.addColorStop(0.5, "rgba(110,170,210,0.03)");
+          g.addColorStop(1, "rgba(0,0,0,0)");
+
+          ctx.fillStyle = g;
+          ctx.fillRect(gx - glow.r, gy - glow.r, glow.r * 2, glow.r * 2);
+        }
+
+        drawSigils(now);
+        drawFissures(now);
+        drawRipples(now);
+
+        for (const p of particles) {
+          p.x += p.driftX + Math.cos(t * p.speed + p.phase) * 0.03;
+          p.y += p.driftY;
+
+          if (p.y < -10) {
+            p.y = height + 10;
+            p.x = rand(0, width);
+          }
+
+          if (p.x < -10) p.x = width + 10;
+          if (p.x > width + 10) p.x = -10;
+
+          ctx.fillStyle = `rgba(235,245,250,${p.a})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, TAU);
+          ctx.fill();
+        }
+
+        requestAnimationFrame(draw);
+      }
+
+      soundBtn.addEventListener("click", toggleSound);
+      startBtn.addEventListener("click", startExperience);
+
+      window.addEventListener("resize", () => {
+        resize();
+        initScene();
+      });
+
+      resize();
+      initScene();
+      updateSoundButton();
+      tryAutoplayMuted();
+      requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>
