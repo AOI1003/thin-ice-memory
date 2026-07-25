@@ -9,8 +9,8 @@
       --bg0: #05080b;
       --bg1: #0a1116;
       --bg2: #111b22;
-      --text: rgba(235, 245, 250, 0.68);
-      --text-soft: rgba(235, 245, 250, 0.34);
+      --text: #ffffff;
+--text-soft: rgba(255, 255, 255, 0.85);
     }
 
     * {
@@ -142,6 +142,10 @@
 
         secretInterval: 18000,
         secretDuration: 3200,
+
+        // Secret transition
+        secretTransitionDuration: 3000,
+        secretTransitionTarget: "ura.html",
       };
 
       const AUDIO_CONFIG = {
@@ -150,7 +154,6 @@
         secretVolume: 0.8,
       };
 
-      
       const FONT_STACK =
         '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",Georgia,serif';
 
@@ -164,10 +167,10 @@
         { text: "記憶", effectType: "ice", sound: "kioku.mp3"},
         { text: "融点", effectType: "melt", sound: "yuuten.mp3"},
         { text: "気配", effectType: "presence", sound: "kehai.mp3"},
-        { text: "still", effectType: "stillness" , sound: "still.mp3"},
-        { text: "欠片", effectType: "fragment" , sound: "kakera.mp3"},
+        { text: "still", effectType: "stillness", sound: "still.mp3"},
+        { text: "欠片", effectType: "fragment", sound: "kakera.mp3"},
         { text: "0°C", effectType: "surface", sound: "zero-c.mp3"},
-        { text: "薄明", effectType: "dawn" , sound: "hakumei.mp3"},
+        { text: "薄明", effectType: "dawn", sound: "hakumei.mp3"},
         { text: "noise", effectType: "memory", sound: "noise.mp3" },
         { text: "深度", effectType: "depth", sound: "shindo.mp3" },
       ];
@@ -229,6 +232,14 @@
       let secretFx = {
         active: false,
         start: 0,
+      };
+
+      let secretClickCount = 0;
+
+      let secretTransition = {
+        active: false,
+        start: 0,
+        done: false,
       };
 
       // =========================================================
@@ -419,7 +430,6 @@
         c.closePath();
       }
 
-
       // =========================================================
       // Audio
       // =========================================================
@@ -442,18 +452,14 @@
           audioPool.set(src, baseAudio);
         }
 
-        // 同じ音を連打しても重なるよう clone を使う
         const audio = baseAudio.cloneNode();
         audio.volume = clamp(volume, 0, 1);
 
         const playPromise = audio.play();
         if (playPromise && typeof playPromise.catch === "function") {
-          playPromise.catch(() => {
-            // ユーザー操作起点なら基本大丈夫だが、失敗時は無視
-          });
+          playPromise.catch(() => {});
         }
       }
-
 
       // =========================================================
       // Resize / Init
@@ -527,7 +533,7 @@
             size,
             metrics,
             bounds: null,
-            alpha: rand(0.16, 0.3),
+            alpha: rand(0.45, 0.65),
             phase: rand(0, TAU),
             speed: rand(0.15, 0.48),
             radius: Math.max(
@@ -675,7 +681,11 @@
           updateTextBounds(item);
         }
 
-        if (!secretText.visible && now - secretText.start > CONFIG.secretInterval) {
+        if (
+          !secretText.visible &&
+          !secretTransition.active &&
+          now - secretText.start > CONFIG.secretInterval
+        ) {
           secretText.visible = true;
           secretText.start = now;
           secretText.x = rand(width * 0.2, width * 0.8);
@@ -696,7 +706,12 @@
 
       function drawHiddenTexts() {
         for (const item of texts) {
-          const a = item.alpha + item.hoverStrength * 0.16 + item.activeEffect * 0.22;
+          const a = Math.min(
+  1,
+  item.alpha * 2.2 +
+  item.hoverStrength * 0.28 +
+  item.activeEffect * 0.35
+);
           const scale = 1 + item.hoverStrength * 0.04 + item.activeEffect * 0.14;
 
           underCtx.save();
@@ -782,7 +797,7 @@
           underCtx.translate(secretText.x, secretText.y);
           applyCanvasFont(underCtx, secretText.size);
 
-          underCtx.shadowBlur = 28;
+          underCtx.shadowBlur = 24;
           underCtx.shadowColor = `rgba(120,180,255,${0.45 * pulse})`;
           underCtx.fillStyle = `rgba(210,230,255,${0.7 * pulse})`;
 
@@ -943,61 +958,58 @@
               })),
             };
 
+          case "ice":
+            return {
+              rings: Array.from({ length: 4 }, (_, i) => ({
+                delay: i * 0.08,
+                radius: rand(item.radius * 0.4, item.radius * 2.2),
+                ecc: rand(0.72, 1.0),
+                rot: rand(-0.6, 0.6),
+              })),
+              crystals: Array.from({ length: randInt(10, 16) }, () => ({
+                a: rand(0, TAU),
+                dist: rand(item.radius * 0.3, item.radius * 1.8),
+                len: rand(10, 34),
+                branches: randInt(2, 4),
+                delay: rand(0, 0.35),
+                rot: rand(0, TAU),
+              })),
+              shards: Array.from({ length: randInt(8, 14) }, () => {
+                const size = rand(4, 12);
+                return {
+                  a: rand(0, TAU),
+                  dist: rand(item.radius * 0.2, item.radius * 1.4),
+                  w: size * rand(0.8, 1.4),
+                  h: size * rand(1.2, 2.1),
+                  rot: rand(0, TAU),
+                  spin: rand(-1.8, 1.8),
+                  delay: rand(0, 0.28),
+                };
+              }),
+              frostLines: Array.from({ length: randInt(6, 10) }, () => {
+                const points = [];
+                let angle = rand(0, TAU);
+                let radius = rand(8, 18);
 
-            case "ice":
-  return {
-    rings: Array.from({ length: 4 }, (_, i) => ({
-      delay: i * 0.08,
-      radius: rand(item.radius * 0.4, item.radius * 2.2),
-      ecc: rand(0.72, 1.0),
-      rot: rand(-0.6, 0.6),
-    })),
-    crystals: Array.from({ length: randInt(10, 16) }, () => ({
-      a: rand(0, TAU),
-      dist: rand(item.radius * 0.3, item.radius * 1.8),
-      len: rand(10, 34),
-      branches: randInt(2, 4),
-      delay: rand(0, 0.35),
-      rot: rand(0, TAU),
-    })),
-    shards: Array.from({ length: randInt(8, 14) }, () => {
-      const size = rand(4, 12);
-      return {
-        a: rand(0, TAU),
-        dist: rand(item.radius * 0.2, item.radius * 1.4),
-        w: size * rand(0.8, 1.4),
-        h: size * rand(1.2, 2.1),
-        rot: rand(0, TAU),
-        spin: rand(-1.8, 1.8),
-        delay: rand(0, 0.28),
-      };
-    }),
-    frostLines: Array.from({ length: randInt(6, 10) }, () => {
-      const points = [];
-      let angle = rand(0, TAU);
-      let radius = rand(8, 18);
+                points.push({ x: item.renderX, y: item.renderY });
 
-      points.push({ x: item.renderX, y: item.renderY });
+                const count = randInt(5, 8);
+                for (let i = 0; i < count; i++) {
+                  angle += rand(-0.45, 0.45);
+                  radius += rand(8, 18);
+                  points.push({
+                    x: item.renderX + Math.cos(angle) * radius + rand(-3, 3),
+                    y: item.renderY + Math.sin(angle) * radius + rand(-3, 3),
+                  });
+                }
 
-      const count = randInt(5, 8);
-      for (let i = 0; i < count; i++) {
-        angle += rand(-0.45, 0.45);
-        radius += rand(8, 18);
-        points.push({
-          x: item.renderX + Math.cos(angle) * radius + rand(-3, 3),
-          y: item.renderY + Math.sin(angle) * radius + rand(-3, 3),
-        });
-      }
-
-      return {
-        points,
-        delay: rand(0, 0.2),
-        width: rand(0.8, 1.6),
-      };
-    }),
-  };
-
-            
+                return {
+                  points,
+                  delay: rand(0, 0.2),
+                  width: rand(0.8, 1.6),
+                };
+              }),
+            };
 
           case "melt":
             return {
@@ -1186,7 +1198,6 @@
       // Effect Renderers
       // =========================================================
 
-      // light: 放射光 / 星フレア
       function renderLightEffect(c, fx, t, now) {
         const fade = Math.sin(Math.PI * t);
         const pulse = 0.6 + Math.sin(now * 0.014 + fx.phase) * 0.4;
@@ -1244,7 +1255,6 @@
         c.restore();
       }
 
-      // breath: 白い息 / 霧
       function renderBreathEffect(c, fx, t, now) {
         const fade = Math.sin(Math.PI * t) * 0.9;
 
@@ -1295,7 +1305,6 @@
         }
       }
 
-      // trace: 線が描かれていく
       function renderTraceEffect(c, fx, t) {
         const fade = Math.sin(Math.PI * t);
 
@@ -1333,7 +1342,6 @@
         c.restore();
       }
 
-      // memory: グリッチ / RGBズレ
       function renderMemoryEffect(c, fx, t, now) {
         const fade = Math.sin(Math.PI * t) * 0.95;
         const pulse = Math.sin(now * 0.035 + fx.seed) * 0.5 + 0.5;
@@ -1353,7 +1361,7 @@
         c.fillStyle = `rgba(255,120,220,${0.1 * fade})`;
         c.fillText(fx.text, fx.x + 5 - shift * 0.7 - 18, fx.y + 10);
 
-               c.fillStyle = `rgba(255,255,255,${0.16 * fade * pulse})`;
+        c.fillStyle = `rgba(255,255,255,${0.16 * fade * pulse})`;
         c.fillText(fx.text, fx.x - 18, fx.y + 9);
 
         for (const s of fx.data.strips) {
@@ -1391,171 +1399,158 @@
         c.restore();
       }
 
+      function renderIceEffect(c, fx, t, now) {
+        const fade = Math.sin(Math.PI * t) * 0.92;
+        const open = easeOutCubic(Math.min(t * 1.15, 1));
+        const pulse = 0.82 + Math.sin(now * 0.003 + fx.seed) * 0.18;
 
-function renderIceEffect(c, fx, t, now) {
-  const fade = Math.sin(Math.PI * t) * 0.92;
-  const open = easeOutCubic(Math.min(t * 1.15, 1));
-  const pulse = 0.82 + Math.sin(now * 0.003 + fx.seed) * 0.18;
+        c.save();
+        c.globalCompositeOperation = "screen";
 
-  c.save();
-  c.globalCompositeOperation = "screen";
+        const coreR = lerp(10, fx.radius * 1.2, open);
+        const core = c.createRadialGradient(fx.x, fx.y, 0, fx.x, fx.y, coreR);
+        core.addColorStop(0, `rgba(240,248,255,${0.22 * fade})`);
+        core.addColorStop(0.35, `rgba(180,225,255,${0.16 * fade})`);
+        core.addColorStop(1, "rgba(255,255,255,0)");
+        c.fillStyle = core;
+        c.fillRect(fx.x - coreR, fx.y - coreR, coreR * 2, coreR * 2);
 
-  // 冷たい中心光
-  const coreR = lerp(10, fx.radius * 1.2, open);
-  const core = c.createRadialGradient(fx.x, fx.y, 0, fx.x, fx.y, coreR);
-  core.addColorStop(0, `rgba(240,248,255,${0.22 * fade})`);
-  core.addColorStop(0.35, `rgba(180,225,255,${0.16 * fade})`);
-  core.addColorStop(1, "rgba(255,255,255,0)");
-  c.fillStyle = core;
-  c.fillRect(fx.x - coreR, fx.y - coreR, coreR * 2, coreR * 2);
+        for (const ring of fx.data.rings) {
+          const local = clamp((t - ring.delay) / (1 - ring.delay), 0, 1);
+          if (local <= 0) continue;
 
-  // 氷の輪
-  for (const ring of fx.data.rings) {
-    const local = clamp((t - ring.delay) / (1 - ring.delay), 0, 1);
-    if (local <= 0) continue;
+          const r = lerp(fx.radius * 0.25, ring.radius, easeOutCubic(local));
+          const alpha = 0.16 * fade * (1 - local * 0.45);
 
-    const r = lerp(fx.radius * 0.25, ring.radius, easeOutCubic(local));
-    const alpha = 0.16 * fade * (1 - local * 0.45);
+          c.strokeStyle = `rgba(190,230,255,${alpha})`;
+          c.lineWidth = 1.2;
+          c.beginPath();
+          c.ellipse(fx.x, fx.y, r, r * ring.ecc, ring.rot, 0, TAU);
+          c.stroke();
 
-    c.strokeStyle = `rgba(190,230,255,${alpha})`;
-    c.lineWidth = 1.2;
-    c.beginPath();
-    c.ellipse(fx.x, fx.y, r, r * ring.ecc, ring.rot, 0, TAU);
-    c.stroke();
+          c.strokeStyle = `rgba(255,255,255,${alpha * 0.55})`;
+          c.lineWidth = 0.8;
+          c.beginPath();
+          c.ellipse(fx.x, fx.y, r * 0.92, r * ring.ecc * 0.92, ring.rot + 0.12, 0, TAU);
+          c.stroke();
+        }
 
-    c.strokeStyle = `rgba(255,255,255,${alpha * 0.55})`;
-    c.lineWidth = 0.8;
-    c.beginPath();
-    c.ellipse(fx.x, fx.y, r * 0.92, r * ring.ecc * 0.92, ring.rot + 0.12, 0, TAU);
-    c.stroke();
-  }
+        c.shadowBlur = 10;
+        c.shadowColor = `rgba(180,220,255,${0.16 * fade})`;
 
-  // 霜の筋
-  c.shadowBlur = 10;
-  c.shadowColor = `rgba(180,220,255,${0.16 * fade})`;
+        for (const line of fx.data.frostLines) {
+          const local = clamp((t - line.delay) / (1 - line.delay), 0, 1);
+          if (local <= 0) continue;
 
-  for (const line of fx.data.frostLines) {
-    const local = clamp((t - line.delay) / (1 - line.delay), 0, 1);
-    if (local <= 0) continue;
+          c.strokeStyle = `rgba(220,240,255,${0.2 * fade * (1 - local * 0.4)})`;
+          c.lineWidth = line.width;
+          const tip = drawStrokeProgress(c, line.points, local);
 
-    c.strokeStyle = `rgba(220,240,255,${0.2 * fade * (1 - local * 0.4)})`;
-    c.lineWidth = line.width;
-    const tip = drawStrokeProgress(c, line.points, local);
+          if (tip) {
+            c.fillStyle = `rgba(255,255,255,${0.18 * fade})`;
+            c.beginPath();
+            c.arc(tip.x, tip.y, 1.8, 0, TAU);
+            c.fill();
+          }
+        }
 
-    if (tip) {
-      c.fillStyle = `rgba(255,255,255,${0.18 * fade})`;
-      c.beginPath();
-      c.arc(tip.x, tip.y, 1.8, 0, TAU);
-      c.fill();
-    }
-  }
+        for (const crystal of fx.data.crystals) {
+          const local = clamp((t - crystal.delay) / (1 - crystal.delay), 0, 1);
+          if (local <= 0) continue;
 
-  // 結晶
-  for (const crystal of fx.data.crystals) {
-    const local = clamp((t - crystal.delay) / (1 - crystal.delay), 0, 1);
-    if (local <= 0) continue;
+          const d = lerp(fx.radius * 0.15, crystal.dist, easeOutCubic(local));
+          const x = fx.x + Math.cos(crystal.a) * d;
+          const y = fx.y + Math.sin(crystal.a) * d;
 
-    const d = lerp(fx.radius * 0.15, crystal.dist, easeOutCubic(local));
-    const x = fx.x + Math.cos(crystal.a) * d;
-    const y = fx.y + Math.sin(crystal.a) * d;
+          const len = crystal.len * (0.35 + local * 0.65);
+          const alpha = 0.18 * fade * (1 - local * 0.35);
 
-    const len = crystal.len * (0.35 + local * 0.65);
-    const alpha = 0.18 * fade * (1 - local * 0.35);
+          c.save();
+          c.translate(x, y);
+          c.rotate(crystal.rot);
 
-    c.save();
-    c.translate(x, y);
-    c.rotate(crystal.rot);
+          c.strokeStyle = `rgba(220,240,255,${alpha})`;
+          c.lineWidth = 1;
 
-    c.strokeStyle = `rgba(220,240,255,${alpha})`;
-    c.lineWidth = 1;
+          c.beginPath();
+          c.moveTo(-len * 0.5, 0);
+          c.lineTo(len * 0.5, 0);
+          c.stroke();
 
-    // 主軸
-    c.beginPath();
-    c.moveTo(-len * 0.5, 0);
-    c.lineTo(len * 0.5, 0);
-    c.stroke();
+          for (let i = 1; i <= crystal.branches; i++) {
+            const bx = lerp(-len * 0.35, len * 0.35, i / (crystal.branches + 1));
+            const bl = len * 0.18;
 
-    // 枝
-    for (let i = 1; i <= crystal.branches; i++) {
-      const bx = lerp(-len * 0.35, len * 0.35, i / (crystal.branches + 1));
-      const bl = len * 0.18;
+            c.beginPath();
+            c.moveTo(bx, 0);
+            c.lineTo(bx - bl, -bl * 0.8);
+            c.moveTo(bx, 0);
+            c.lineTo(bx - bl, bl * 0.8);
+            c.stroke();
 
-      c.beginPath();
-      c.moveTo(bx, 0);
-      c.lineTo(bx - bl, -bl * 0.8);
-      c.moveTo(bx, 0);
-      c.lineTo(bx - bl, bl * 0.8);
-      c.stroke();
+            c.beginPath();
+            c.moveTo(-bx, 0);
+            c.lineTo(-bx + bl, -bl * 0.8);
+            c.moveTo(-bx, 0);
+            c.lineTo(-bx + bl, bl * 0.8);
+            c.stroke();
+          }
 
-      c.beginPath();
-      c.moveTo(-bx, 0);
-      c.lineTo(-bx + bl, -bl * 0.8);
-      c.moveTo(-bx, 0);
-      c.lineTo(-bx + bl, bl * 0.8);
-      c.stroke();
-    }
+          c.restore();
+        }
 
-    c.restore();
-  }
+        for (const shard of fx.data.shards) {
+          const local = clamp((t - shard.delay) / (1 - shard.delay), 0, 1);
+          if (local <= 0) continue;
 
-  // 氷片
-  for (const shard of fx.data.shards) {
-    const local = clamp((t - shard.delay) / (1 - shard.delay), 0, 1);
-    if (local <= 0) continue;
+          const d = lerp(0, shard.dist, easeOutCubic(local));
+          const x = fx.x + Math.cos(shard.a) * d;
+          const y = fx.y + Math.sin(shard.a) * d - local * 6;
+          const rot = shard.rot + shard.spin * local;
+          const alpha = 0.16 * fade * (1 - local * 0.45);
 
-    const d = lerp(0, shard.dist, easeOutCubic(local));
-    const x = fx.x + Math.cos(shard.a) * d;
-    const y = fx.y + Math.sin(shard.a) * d - local * 6;
-    const rot = shard.rot + shard.spin * local;
-    const alpha = 0.16 * fade * (1 - local * 0.45);
+          c.save();
+          c.translate(x, y);
+          c.rotate(rot);
 
-    c.save();
-    c.translate(x, y);
-    c.rotate(rot);
+          const g = c.createLinearGradient(0, -shard.h * 0.5, 0, shard.h * 0.5);
+          g.addColorStop(0, `rgba(255,255,255,${alpha})`);
+          g.addColorStop(1, `rgba(160,220,255,${alpha * 0.55})`);
 
-    const g = c.createLinearGradient(0, -shard.h * 0.5, 0, shard.h * 0.5);
-    g.addColorStop(0, `rgba(255,255,255,${alpha})`);
-    g.addColorStop(1, `rgba(160,220,255,${alpha * 0.55})`);
+          c.fillStyle = g;
+          c.strokeStyle = `rgba(255,255,255,${alpha * 0.8})`;
+          c.lineWidth = 0.8;
 
-    c.fillStyle = g;
-    c.strokeStyle = `rgba(255,255,255,${alpha * 0.8})`;
-    c.lineWidth = 0.8;
+          c.beginPath();
+          c.moveTo(0, -shard.h * 0.6);
+          c.lineTo(shard.w * 0.55, 0);
+          c.lineTo(0, shard.h * 0.6);
+          c.lineTo(-shard.w * 0.55, 0);
+          c.closePath();
+          c.fill();
+          c.stroke();
 
-    c.beginPath();
-    c.moveTo(0, -shard.h * 0.6);
-    c.lineTo(shard.w * 0.55, 0);
-    c.lineTo(0, shard.h * 0.6);
-    c.lineTo(-shard.w * 0.55, 0);
-    c.closePath();
-    c.fill();
-    c.stroke();
+          c.restore();
+        }
 
-    c.restore();
-  }
+        c.save();
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        applyCanvasFont(c, 22);
+        c.shadowBlur = 18;
+        c.shadowColor = `rgba(180,220,255,${0.14 * fade})`;
+        c.fillStyle = `rgba(230,245,255,${0.09 * fade * pulse})`;
+        c.fillText(fx.text, fx.x, fx.y);
+        c.restore();
 
-  // 文字を薄く残す
-  c.save();
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  applyCanvasFont(c, 22);
-  c.shadowBlur = 18;
-  c.shadowColor = `rgba(180,220,255,${0.14 * fade})`;
-  c.fillStyle = `rgba(230,245,255,${0.09 * fade * pulse})`;
-  c.fillText(fx.text, fx.x, fx.y);
-  c.restore();
+        c.restore();
 
-  c.restore();
+        if (!fx.stampClock || now - fx.stampClock > 120) {
+          stampSmudge(fx.x, fx.y, fx.radius * 0.75, 0.008 * fade);
+          fx.stampClock = now;
+        }
+      }
 
-  if (!fx.stampClock || now - fx.stampClock > 120) {
-    stampSmudge(fx.x, fx.y, fx.radius * 0.75, 0.008 * fade);
-    fx.stampClock = now;
-  }
-}
-
-
-
-
-      // melt: 溶け穴 / 滴り
       function renderMeltEffect(c, fx, t, now) {
         const fade = Math.sin(Math.PI * t) * 0.9;
         const openT = easeOutCubic(Math.min(t * 1.08, 1));
@@ -1621,7 +1616,6 @@ function renderIceEffect(c, fx, t, now) {
         }
       }
 
-      // surface: 水面波紋 / 反射
       function renderSurfaceEffect(c, fx, t, now) {
         const fade = Math.sin(Math.PI * t) * 0.9;
 
@@ -1672,7 +1666,6 @@ function renderIceEffect(c, fx, t, now) {
         c.restore();
       }
 
-      // presence: 人影のような気配
       function renderPresenceEffect(c, fx, t, now) {
         const fade = Math.sin(Math.PI * t) * 0.55;
         const rise = lerp(18, -8, easeOutCubic(t));
@@ -1738,7 +1731,6 @@ function renderIceEffect(c, fx, t, now) {
         c.restore();
       }
 
-      // depth: 深淵に沈む
       function renderDepthEffect(c, fx, t, now) {
         const fade = Math.sin(Math.PI * t);
 
@@ -1793,7 +1785,6 @@ function renderIceEffect(c, fx, t, now) {
         c.restore();
       }
 
-      // fragment: パキッと欠け、破片が落ちていく
       function renderFragmentEffect(c, fx, t, now) {
         const snapFade = 1 - clamp((t - 0.18) / 0.22, 0, 1) * 0.35;
         const fade = Math.sin(Math.PI * t) * 0.95 * snapFade;
@@ -1882,7 +1873,6 @@ function renderIceEffect(c, fx, t, now) {
         }
       }
 
-      // stillness: 静かに、まだそこに在る
       function renderStillnessEffect(c, fx, t, now) {
         const appear = t < 0.24 ? easeOutCubic(t / 0.24) : 1;
         const depart = t > 0.8 ? 1 - easeOutCubic((t - 0.8) / 0.2) : 1;
@@ -1962,7 +1952,6 @@ function renderIceEffect(c, fx, t, now) {
         }
       }
 
-      // dawn: 薄い光が力なく広がる
       function renderDawnEffect(c, fx, t, now) {
         const appear = easeOutCubic(clamp(t / 0.45, 0, 1));
         const depart = t > 0.78 ? 1 - easeOutCubic((t - 0.78) / 0.22) : 1;
@@ -1994,7 +1983,7 @@ function renderIceEffect(c, fx, t, now) {
           const alpha = 0.06 * fade * (1 - local * 0.45);
 
           c.save();
-          c.shadowBlur = 26;
+          c.shadowBlur = 24;
           c.shadowColor = `rgba(210,230,245,${alpha})`;
           c.fillStyle = `rgba(225,240,255,${alpha})`;
           c.beginPath();
@@ -2045,6 +2034,87 @@ function renderIceEffect(c, fx, t, now) {
         if (!fx.stampClock || now - fx.stampClock > 140) {
           stampSmudge(fx.x, baseY, fx.radius * 0.9, 0.006 * fade);
           fx.stampClock = now;
+        }
+      }
+
+      // =========================================================
+      // Secret transition glitch
+      // =========================================================
+      function drawSecretTransition(now) {
+        const elapsed = now - secretTransition.start;
+        const t = clamp(elapsed / CONFIG.secretTransitionDuration, 0, 1);
+
+        ctx.save();
+
+        ctx.fillStyle = `rgba(2,6,12,${0.12 + 0.58 * t})`;
+        ctx.fillRect(0, 0, width, height);
+
+        const shift = 4 + t * 28;
+        ctx.globalCompositeOperation = "screen";
+
+        ctx.save();
+        ctx.globalAlpha = 0.12 + t * 0.18;
+        ctx.translate(-shift, 0);
+        ctx.drawImage(canvas, 0, 0, width, height);
+        ctx.restore();
+
+        ctx.save();
+        ctx.globalAlpha = 0.08 + t * 0.16;
+        ctx.translate(shift * 0.65, 0);
+        ctx.drawImage(canvas, 0, 0, width, height);
+        ctx.restore();
+
+        const lines = Math.floor(18 + t * 90);
+        for (let i = 0; i < lines; i++) {
+          const y = rand(0, height);
+          const h = rand(1, 6 + t * 10);
+          const sx = rand(-40 - t * 140, 40 + t * 140);
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, y, width, h);
+          ctx.clip();
+          ctx.globalAlpha = 0.06 + Math.random() * (0.08 + t * 0.22);
+          ctx.drawImage(canvas, sx, 0, width, height);
+          ctx.restore();
+
+          ctx.fillStyle = `rgba(${randInt(140,255)}, ${randInt(180,255)}, 255, ${0.03 + Math.random() * (0.08 + t * 0.18)})`;
+          ctx.fillRect(0, y, width, h);
+        }
+
+        const blocks = Math.floor(10 + t * 50);
+        for (let i = 0; i < blocks; i++) {
+          const bw = rand(20, 180);
+          const bh = rand(4, 28);
+          const bx = rand(0, Math.max(1, width - bw));
+          const by = rand(0, Math.max(1, height - bh));
+
+          ctx.fillStyle = `rgba(${randInt(120,255)}, ${randInt(160,240)}, ${randInt(180,255)}, ${0.04 + Math.random() * (0.08 + t * 0.2)})`;
+          ctx.fillRect(bx, by, bw, bh);
+        }
+
+        if (Math.random() < 0.35 + t * 0.4) {
+          const gy = rand(0, height);
+          const gh = rand(2, 18);
+          const grad = ctx.createLinearGradient(0, gy, width, gy);
+          grad.addColorStop(0, "rgba(255,255,255,0)");
+          grad.addColorStop(0.5, `rgba(210,235,255,${0.12 + t * 0.28})`);
+          grad.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, gy, width, gh);
+        }
+
+        if (t > 0.72) {
+          const burst = easeOutCubic((t - 0.72) / 0.28);
+          ctx.fillStyle = `rgba(230,240,255,${burst * 0.3})`;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        ctx.restore();
+
+        if (t >= 1 && !secretTransition.done) {
+          secretTransition.done = true;
+          window.location.href = CONFIG.secretTransitionTarget;
         }
       }
 
@@ -2188,41 +2258,31 @@ function renderIceEffect(c, fx, t, now) {
         updateTexts(now);
         updateEffects(now);
 
-        drawUnderBase(now);
-        drawEffects(now);
-
-        // 1. background
         ctx.clearRect(0, 0, width, height);
         ctx.fillStyle = "#030608";
         ctx.fillRect(0, 0, width, height);
 
-        // 2. hidden effects
-        ctx.drawImage(hiddenFxCanvas, 0, 0, width, height);
+        drawUnderBase(now);
+        drawEffects(now);
 
-        // 3. hidden base / texts
+        ctx.drawImage(hiddenFxCanvas, 0, 0, width, height);
         ctx.drawImage(underCanvas, 0, 0, width, height);
 
-        // 4. frost
         ctx.save();
         ctx.globalAlpha = CONFIG.veilBaseOpacity;
         ctx.drawImage(frostCanvas, 0, 0, width, height);
-
-        // 5. smudge mask
         ctx.globalCompositeOperation = "destination-out";
         ctx.drawImage(smudgeCanvas, 0, 0, width, height);
         ctx.restore();
 
-        // 6. cracks
         drawCracks(now);
 
-        // 7. overlay effects
         ctx.save();
         ctx.globalCompositeOperation = "screen";
         ctx.globalAlpha = CONFIG.effectOverlayAlpha;
         ctx.drawImage(hiddenFxCanvas, 0, 0, width, height);
         ctx.restore();
 
-        // 8. foreground glow
         const fg = ctx.createRadialGradient(
           width * 0.5,
           height * 0.45,
@@ -2238,8 +2298,9 @@ function renderIceEffect(c, fx, t, now) {
         ctx.fillStyle = fg;
         ctx.fillRect(0, 0, width, height);
 
-        // SECRET FULLSCREEN FX
-        if (secretFx.active) {
+        if (secretTransition.active) {
+          drawSecretTransition(now);
+        } else if (secretFx.active) {
           const elapsed = performance.now() - secretFx.start;
           const t = clamp(elapsed / 5000, 0, 1);
 
@@ -2304,7 +2365,6 @@ function renderIceEffect(c, fx, t, now) {
           ctx.restore();
         }
 
-        // 9. vignette
         const vignette = ctx.createRadialGradient(
           width * 0.5,
           height * 0.5,
@@ -2362,6 +2422,10 @@ function renderIceEffect(c, fx, t, now) {
       });
 
       canvas.addEventListener("pointerdown", (e) => {
+        if (secretTransition.active) {
+          return;
+        }
+
         const p = getCanvasPointer(e);
         movePointer(p.x, p.y);
 
@@ -2371,29 +2435,32 @@ function renderIceEffect(c, fx, t, now) {
           } catch (_) {}
         }
 
-        // SECRET
-                if (hitSecretText(p.x, p.y)) {
-          secretFx.active = true;
-          secretFx.start = performance.now();
+        if (hitSecretText(p.x, p.y)) {
+          secretClickCount += 1;
 
-          stampSmudge(
-            secretText.x,
-            secretText.y,
-            220,
-            0.45
-          );
-
+          stampSmudge(secretText.x, secretText.y, 220, 0.45);
           playSound(SECRET_SOUND_FILE, AUDIO_CONFIG.secretVolume);
+
+          if (secretClickCount < 2) {
+  secretFx.active = true;
+  secretFx.start = performance.now();
+} else {
+  secretFx.active = false;
+  secretTransition.active = true;
+  secretTransition.start = performance.now();
+  secretTransition.done = false;
+  secretText.visible = false;
+  secretText.bounds = null;
+}
+
 
           lastInteraction = performance.now();
           return;
         }
 
-
-        // NORMAL
         const hit = hitTestText(p.x, p.y);
 
-                if (hit) {
+        if (hit) {
           if (hit.effectCooldown <= 0) {
             spawnEffect(hit);
             playSound(hit.sound);
@@ -2408,7 +2475,6 @@ function renderIceEffect(c, fx, t, now) {
         } else {
           createCrack(p.x, p.y);
         }
-
 
         lastInteraction = performance.now();
       });
